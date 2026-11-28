@@ -86,8 +86,17 @@
 
     protected override async Task OnInitializedAsync()
     {
-        Hub.On<WelcomeDto>("Welcome",
-            w => { me = w.Me; emotes = w.Emotes; users = w.Users; messages = w.Recent; Refresh(); });
+        Hub.On<System.Text.Json.JsonElement>("Welcome", w =>
+        {
+            Console.WriteLine("WELCOME_RAW " + w.GetRawText());
+            me = w.GetProperty("me").GetInt32();
+            emotes = w.GetProperty("emotes").EnumerateArray().Select(e => e.GetString()!).ToList();
+            users = w.GetProperty("users").EnumerateArray().Select(u => u.GetInt32()).ToList();
+            messages = w.GetProperty("recent").EnumerateArray()
+                .Select(m => new ChatMsgDto(m.GetProperty("from").GetInt32(), m.GetProperty("emote").GetString()!, m.GetProperty("ts").GetInt64()))
+                .ToList();
+            Refresh();
+        });
         Hub.On<int>("Joined", n => { users.Add(n); messages.Add(new ChatMsgDto(0, $"WebMan#{n} entered the lobby", 0)); Refresh(); });
         Hub.On<int>("Left", n => { users.Remove(n); messages.Add(new ChatMsgDto(0, $"WebMan#{n} left the lobby", 0)); Refresh(); });
         Hub.On<ChatMsgDto>("Message", m => { messages.Add(m); if (messages.Count > 200) messages.RemoveAt(0); Refresh(); });
