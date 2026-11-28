@@ -6,14 +6,14 @@ Cloudflare's proxy where noted.
 
 ## 1. Infomaniak Public Cloud VM (verified working, 2026-11-28)
 
-Project `PCP-7FEWPEW`, instance `webman-hub`, Ubuntu 24.04, flavor `a1-ram2-disk0`
-(1 vCPU / 2 GB), public IP `200.234.120.190`. Cost ≈ 5.73 €/mo (instance 2.65 +
-IPv4 3.00 + 1 GB volume 0.08), covered by the 300 € trial until 2027-02-28.
+Project `<infomaniak-project-id>`, instance `webman-hub`, Ubuntu 24.04 LTS, flavor
+`a1-ram2-disk20-perf1` (1 vCPU / 2 GB / 20 GB disk, boots from image, no extra
+volume), public IP `<vps-public-ip>`. Covered by the 300 € trial until 2027-02-28.
 
 Gotchas found the hard way:
-- `a1-ram2-disk0` has **zero disk**: must boot from a **volume** created from the
-  image, "boot from image" fails with 403 "Only volume-backed servers are
-  allowed for flavors with zero disk".
+- `disk0` flavors have **zero disk**: they reject boot-from-image with 403 "Only
+  volume-backed servers are allowed" — use a `diskNN` flavor (like
+  `a1-ram2-disk20-perf1`) and boot from the image directly.
 - The `default` security group ships with **no public ingress**; add CIDR rules.
 - The OpenStack user has no `admin` role but member/creator is enough.
 
@@ -23,9 +23,7 @@ openstack key pair create --public-key ~/.ssh/id_ed25519.pub webman
 openstack security group rule create --ingress --protocol tcp --dst-port 22  --remote-ip 0.0.0.0/0 default
 openstack security group rule create --ingress --protocol tcp --dst-port 80  --remote-ip 0.0.0.0/0 default
 openstack security group rule create --ingress --protocol tcp --dst-port 443 --remote-ip 0.0.0.0/0 default
-IMG=$(openstack image list --name "Ubuntu 24.04" -f value -c ID | head -1)
-openstack volume create --image "$IMG" --size 10 webman-boot
-openstack server create --volume webman-boot --flavor a1-ram2-disk0 \
+openstack server create --image "Ubuntu 24.04 LTS" --flavor a1-ram2-disk20-perf1 \
   --network ext-net1 --security-group default --key-name webman webman-hub
 # deploy:
 tar czf - -C ~/git/webman --exclude=bin --exclude=obj --exclude=hub/data . \
@@ -48,7 +46,7 @@ record exists (it retries on its own).
    |---|---|---|---|
    | `isoap.dk` | CNAME | `<pages-project>.pages.dev` | proxied (orange) |
    | `www` | CNAME | `<pages-project>.pages.dev` | proxied |
-   | `hub` | A | `200.234.120.190` | proxied (orange) — WebSockets pass through |
+   | `hub` | A | `<vps-public-ip>` | proxied (orange) — WebSockets pass through |
 3. SSL/TLS mode: **Full (strict)** works because Caddy on the VPS has a real LE cert.
 4. After the `hub` record exists and propagates, verify: `curl https://hub.isoap.dk/health` → `"ok"`.
 
