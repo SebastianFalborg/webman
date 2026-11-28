@@ -23,6 +23,8 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     steps:
+      - name: Debug secret presence (booleans only, never values)
+        run: echo "VPS_HOST set: ${{ secrets.VPS_HOST != '' }} | VPS_USER set: ${{ secrets.VPS_USER != '' }} | VPS_KEY set: ${{ secrets.VPS_KEY != '' }}"
       - uses: appleboy/ssh-action@master
         with:
           host: ${{ secrets.VPS_HOST }}
