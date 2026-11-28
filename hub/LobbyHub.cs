@@ -62,14 +62,6 @@ public class LobbyHub : Microsoft.AspNetCore.SignalR.Hub
         await Clients.All.SendAsync("Message", msg);
     }
 
-    public async Task Report(int targetNumber)
-    {
-        var target = _state.Users.Values.FirstOrDefault(u => u.Number == targetNumber);
-        if (target is null) return;
-        _state.Ban(target.IpHash, 24);
-        await Clients.Caller.SendAsync("Reported", targetNumber);
-    }
-
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         if (_state.Users.TryRemove(Context.ConnectionId, out var user))

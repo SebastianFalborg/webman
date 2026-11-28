@@ -22,7 +22,7 @@ marquee { display: block; background: #ffffcc; border: 1px solid var(--lo); marg
 .yourow { display: flex; align-items: center; gap: 8px; }
 .webmanname { font-weight: bold; font-size: 16px; }
 .userlist { list-style: none; margin: 0; padding: 0; }
-.userlist li { cursor: pointer; padding: 2px; display: flex; align-items: center; gap: 6px; }
+.userlist li { padding: 2px; display: flex; align-items: center; gap: 6px; }
 .userlist li:hover { background: #000080; color: #fff; }
 .avatar-wrap { flex: 0 0 auto; }
 .avatar { image-rendering: pixelated; display: block; }

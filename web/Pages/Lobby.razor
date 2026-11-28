@@ -61,7 +61,7 @@
       <ul class="userlist">
         @foreach (var n in users.OrderBy(x => x))
         {
-          <li @onclick="() => Report(n)" title="report WebMan#@n">
+          <li>
             <Avatar Number="n" Cell="3" />
             <span>WebMan#@n @(n == me ? "(you)" : "")</span>
           </li>
@@ -114,13 +114,6 @@
     }
 
     private Task Send(string e) => Hub.SendAsync("SendEmote", e);
-
-    private async Task Report(int n)
-    {
-        await Hub.SendAsync("Report", n);
-        messages.Add(new ChatMsgDto(0, $"WebMan#{n} was reported", 0));
-        Refresh();
-    }
 
     private void Refresh() => InvokeAsync(StateHasChanged);
 
