@@ -1,0 +1,32 @@
+name: build-test-deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Test hub
+        run: dotnet test tests/WebMan.Hub.Tests/WebMan.Hub.Tests.csproj --nologo
+      - name: Publish web (Blazor WASM)
+        run: dotnet publish web/WebMan.Web.csproj -c Release --nologo
+      # frontend deploys are handled by the Cloudflare Pages git-connected app
+      # (webman-plaza), which builds with the dotnet-install build command
+
+  hub:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_KEY }}
+          script: |
+            cd /opt/webman && git pull --ff-only && sudo docker compose -f deploy/compose.yaml up -d --build
