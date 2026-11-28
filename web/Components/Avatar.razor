@@ -1,0 +1,36 @@
+@* Deterministic 5x5 mirrored pixel avatar (identicon) generated from the WebMan number. *@
+<div class="avatar-wrap" style="width:@(5 * Cell)px;height:@(5 * Cell)px">
+  <div class="avatar" style="@InnerStyle"></div>
+</div>
+
+@code {
+    [Parameter] public int Number { get; set; }
+    [Parameter] public int Cell { get; set; } = 6;
+
+    private static readonly string[] Fg = { "#d32f2f", "#f57c00", "#f9a825", "#388e3c", "#1e88e5", "#7b1fa2", "#d81b60", "#00838f" };
+    private static readonly string[] Bg = { "#ffffff", "#eeeeee", "#e3f2fd", "#fff8e1", "#e8f5e9" };
+
+    private string InnerStyle
+    {
+        get
+        {
+            var rnd = new Random(Number);
+            var fg = Fg[rnd.Next(Fg.Length)];
+            var bg = Bg[rnd.Next(Bg.Length)];
+            var shadows = new List<string>();
+            for (var y = 0; y < 5; y++)
+            {
+                for (var x = 0; x < 3; x++) // left half; mirrored below
+                {
+                    if (rnd.Next(2) == 1)
+                    {
+                        shadows.Add($"{x * Cell}px {y * Cell}px 0 0 {fg}");
+                        var mx = 4 - x;
+                        if (mx != x) shadows.Add($"{mx * Cell}px {y * Cell}px 0 0 {fg}");
+                    }
+                }
+            }
+            return $"width:{Cell}px;height:{Cell}px;background:{bg};box-shadow:{string.Join(",", shadows)};";
+        }
+    }
+}

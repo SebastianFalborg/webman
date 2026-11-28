@@ -1,0 +1,5 @@
+bin/
+obj/
+hub/data/
+publish/
+mcp/publish/

@@ -1,0 +1,3 @@
+hub.isoap.dk {
+    reverse_proxy hub:8080
+}

@@ -1,0 +1,134 @@
+@page "/"
+@inject HubConnection Hub
+@inject HttpClient Http
+@inject IConfiguration Config
+@implements IAsyncDisposable
+
+<div class="win95">
+  <div class="titlebar"><span class="titlebar-text">WebMan Plaza — isoap.dk</span></div>
+
+  <marquee scrollamount="6">*** WELCOME TO WEBMAN PLAZA *** BEST VIEWED AT 800x600 IN NETSCAPE NAVIGATOR *** SIGN THE GUESTBOOK (EMOTES ONLY) ***</marquee>
+
+  <div class="statusbar">
+    status: @status
+    <span class="spacer"></span>
+    visitors: @visits | online: @(users.Count)
+  </div>
+
+  <div class="cols">
+    <div class="main">
+      <div class="panel you">
+        <div class="panel-title">YOU ARE</div>
+        @if (me is not null)
+        {
+          <div class="yourow">
+            <Avatar Number="me.Value" />
+            <div class="webmanname">WebMan#@me</div>
+          </div>
+        }
+        else
+        {
+          <div>connecting…</div>
+        }
+      </div>
+
+      <div class="panel chat">
+        <div class="panel-title">LOBBY CHAT</div>
+        <div class="chatlog" @ref="chatlog">
+          @foreach (var m in messages)
+          {
+            if (m.From == 0)
+            {
+              <div class="sys">*** @m.Emote</div>
+            }
+            else
+            {
+              <div><b>WebMan#@m.From</b> @m.Emote</div>
+            }
+          }
+        </div>
+        <div class="emotes">
+          @foreach (var e in emotes)
+          {
+            <button class="emote" @onclick="() => Send(e)">@e</button>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="panel online">
+      <div class="panel-title">WEBMEN ONLINE (@users.Count)</div>
+      <ul class="userlist">
+        @foreach (var n in users.OrderBy(x => x))
+        {
+          <li @onclick="() => Report(n)" title="report WebMan#@n">
+            <Avatar Number="n" Cell="3" />
+            <span>WebMan#@n @(n == me ? "(you)" : "")</span>
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer">
+    <a href="#">guestbook</a> · <a href="#">webring</a> · <a href="#">88x31</a> ·
+    <img alt="" src="data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/XBs/fNwfjZ0frl3/zy7////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAkAABAALAAAAAAQABAAAAVVICSOZGmeaKqubEs2C1mB1g Stolp" width="1" height="1" />
+    © 1997 WebMan Plaza · no nazis, only emotes
+  </div>
+</div>
+
+@code {
+    private int? me;
+    private List<int> users = new();
+    private List<ChatMsgDto> messages = new();
+    private List<string> emotes = new();
+    private string status = "connecting…";
+    private long visits;
+    private ElementReference chatlog;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Hub.On<WelcomeDto>("Welcome",
+            w => { me = w.Me; emotes = w.Emotes; users = w.Users; messages = w.Recent; Refresh(); });
+        Hub.On<int>("Joined", n => { users.Add(n); messages.Add(new ChatMsgDto(0, $"WebMan#{n} entered the lobby", 0)); Refresh(); });
+        Hub.On<int>("Left", n => { users.Remove(n); messages.Add(new ChatMsgDto(0, $"WebMan#{n} left the lobby", 0)); Refresh(); });
+        Hub.On<ChatMsgDto>("Message", m => { messages.Add(m); if (messages.Count > 200) messages.RemoveAt(0); Refresh(); });
+
+        try
+        {
+            var hubBase = Config["HubUrl"] ?? "https://hub.isoap.dk/lobby";
+            hubBase = hubBase[..hubBase.LastIndexOf('/')];
+            var stats = await Http.GetFromJsonAsync<StatsDto>($"{hubBase}/api/stats");
+            visits = stats?.Visits ?? 0;
+        }
+        catch { /* hub may be down; chat will retry via reconnect */ }
+
+        try
+        {
+            await Hub.StartAsync();
+            status = $"connected ({Config["HubUrl"] ?? "default hub"})";
+        }
+        catch (Exception e)
+        {
+            status = $"hub offline ({e.Message}) — retrying…";
+        }
+        Refresh();
+    }
+
+    private Task Send(string e) => Hub.SendAsync("SendEmote", e);
+
+    private async Task Report(int n)
+    {
+        await Hub.SendAsync("Report", n);
+        messages.Add(new ChatMsgDto(0, $"WebMan#{n} was reported", 0));
+        Refresh();
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public async ValueTask DisposeAsync()
+    {
+        Hub.Remove("Welcome"); Hub.Remove("Joined"); Hub.Remove("Left"); Hub.Remove("Message");
+        await Hub.DisposeAsync();
+    }
+}
