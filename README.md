@@ -32,4 +32,4 @@ HTTP: `GET /health`, `GET /api/stats` → `{ visits, online }`.
 ## Phase 2 (planned)
 
 Shared ephemeral 32×32 pixel drawing canvas + an emote-only **shoutbox**
-(persisted, moderated by report → IP-hash ban). Not called a guestbook.
+(persisted, moderated by report → IP-hash ban).
