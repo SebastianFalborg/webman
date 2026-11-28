@@ -3,3 +3,5 @@ obj/
 hub/data/
 publish/
 mcp/publish/
+.dotnet/
+output/
