@@ -9,6 +9,7 @@ namespace WebMan.Hub;
 public class LobbyHub : Microsoft.AspNetCore.SignalR.Hub
 {
     private const int MinEmoteIntervalMs = 300;
+    private const int PaintIntervalMs = 1000; // one pixel per 1 s per connection
 
     private readonly LobbyState _state;
 
@@ -40,6 +41,8 @@ public class LobbyHub : Microsoft.AspNetCore.SignalR.Hub
             emotes = Emotes.Palette,
             users = _state.Users.Values.Select(u => u.Number).OrderBy(n => n).ToList(),
             recent = _state.GetRecent(),
+            canvas = _state.GetCanvas(),
+            palette = CanvasColors.Hex,
         });
         await Clients.Others.SendAsync("Joined", number);
 
@@ -60,6 +63,16 @@ public class LobbyHub : Microsoft.AspNetCore.SignalR.Hub
         var msg = new ChatMsg(user.Number, emote, now);
         _state.AddRecent(msg);
         await Clients.All.SendAsync("Message", msg);
+    }
+
+    public async Task Paint(int x, int y, int color)
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var last = (long)(Context.Items["lastPaint"] ?? 0L);
+        if (now - last < PaintIntervalMs) return;
+        if (!_state.TryPaint(x, y, color)) return;
+        Context.Items["lastPaint"] = now;
+        await Clients.All.SendAsync("Pixel", new { x, y, c = color });
     }
 
     public override async Task OnDisconnectedAsync(Exception? exception)

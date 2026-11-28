@@ -21,9 +21,15 @@ are structurally impossible in chat. Win95-style UI (marquee, beveled panels,
 Courier New). No reporting UI right now (accidental-click risk); ban machinery
 stays server-side in `LobbyState` for phase 2.
 
-Phase 2 (agreed, not started): shared ephemeral 32x32 pixel drawing canvas +
-emote-only persisted **shoutbox**. Do not call it a guestbook. No "88" anywhere
-on the page (dogwhistle). Footer text: "no discrimination, only emotes".
+Phase 2: shared ephemeral 32x32 pixel canvas, 8-color palette, rendered in the
+right sidebar under WEBMEN ONLINE (sidebar scrolls, canvas pinned to bottom).
+Painting is server-authoritative: the client throttles `Paint(x,y,c)` sends to
+1 per 1 s (matching the hub) and the canvas updates solely on the hub's `Pixel`
+broadcast — no optimistic local draw, otherwise the rate limit desyncs viewers.
+While cooling down the canvas dims (`.board.cooldown`). Palette: 8 colors,
+black first (index 1), index 0 = empty. No clear button (draw over each
+other), no shoutbox, no report button. Do not call it a guestbook. No "88"
+anywhere on the page (dogwhistle). Footer: "no discrimination, only emotes".
 
 ## Layout
 

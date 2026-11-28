@@ -14,11 +14,14 @@ marquee { display: block; background: #ffffcc; border: 1px solid var(--lo); marg
 .statusbar { display: flex; gap: 8px; border: 1px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo);
   margin: 4px; padding: 2px 6px; background: var(--face); }
 .statusbar .spacer { flex: 1; }
-.cols { display: flex; gap: 4px; margin: 4px; align-items: flex-start; }
+.cols { display: flex; gap: 4px; margin: 4px; align-items: stretch; }
 .main { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .panel { border: 2px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); background: var(--face); padding: 4px; }
 .panel-title { background: #000080; color: #fff; font-weight: bold; padding: 1px 4px; margin: -4px -4px 4px -4px; }
-.you { flex: 0 0 auto; } .online { flex: 0 0 200px; max-height: 420px; overflow-y: auto; }
+.you { flex: 0 0 auto; }
+.side { flex: 0 0 200px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.online { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.draw { flex: 0 0 auto; }
 .yourow { display: flex; align-items: center; gap: 8px; }
 .webmanname { font-weight: bold; font-size: 16px; }
 .userlist { list-style: none; margin: 0; padding: 0; }
@@ -35,6 +38,13 @@ marquee { display: block; background: #ffffcc; border: 1px solid var(--lo); marg
   border: 2px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); background: var(--face); }
 .emote:active { border-color: var(--lo) var(--hi) var(--hi) var(--lo); }
 .footer { margin: 4px; padding: 4px; border-top: 1px dashed var(--lo); color: #404040; }
+.board { width: 160px; height: 160px; image-rendering: pixelated; background: #fff; cursor: crosshair;
+  touch-action: none; border: 2px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo); }
+.board.cooldown { opacity: 0.55; cursor: wait; }
+.palette { margin-top: 4px; display: flex; gap: 3px; }
+.swatch { width: 20px; height: 20px; padding: 0; cursor: pointer;
+  border: 2px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); }
+.swatch.sel { outline: 2px solid #000; }
 #blazor-error-ui { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: #fdd; color: #900;
   padding: 8px; border-top: 2px solid #900; font-family: "Courier New", monospace; }
 #blazor-error-ui .dismiss { cursor: pointer; float: right; }

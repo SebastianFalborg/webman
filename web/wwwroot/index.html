@@ -16,6 +16,35 @@
   <div id="blazor-error-ui">
     An unhandled error has occurred. <a href="." class="reload">Reload</a> <span class="dismiss">x</span>
   </div>
+  <script>
+    window.webmanPalette = [];
+    window.webmanScrollBottom = (id) => {
+      const el = document.getElementById(id); if (el) el.scrollTop = el.scrollHeight;
+    };
+    window.webmanDraw = (x, y, hex) => {
+      const c = document.getElementById('board'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.fillStyle = hex; ctx.fillRect(x, y, 1, 1);
+    };
+    window.webmanDrawAll = (s, palette) => {
+      window.webmanPalette = palette;
+      const c = document.getElementById('board'); if (!c) return;
+      const n = c.width;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, n, n);
+      for (let i = 0; i < s.length; i++) {
+        const v = s.charCodeAt(i) - 48;
+        if (v > 0) { ctx.fillStyle = palette[v]; ctx.fillRect(i % n, (i / n) | 0, 1, 1); }
+      }
+    };
+    window.webmanPaintAt = (cx, cy, colorIdx) => {
+      const c = document.getElementById('board'); if (!c) return null;
+      const n = c.width;
+      const r = c.getBoundingClientRect();
+      const x = Math.floor((cx - r.left) / r.width * n);
+      const y = Math.floor((cy - r.top) / r.height * n);
+      if (x < 0 || x >= n || y < 0 || y >= n) return null;
+      return [x, y]; // no local draw — the hub's Pixel broadcast is the only thing that paints
+    };
+  </script>
   <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
 </body>
 </html>

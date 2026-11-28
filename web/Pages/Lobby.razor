@@ -2,6 +2,7 @@
 @inject HubConnection Hub
 @inject HttpClient Http
 @inject IConfiguration Config
+@inject IJSRuntime JS
 @implements IAsyncDisposable
 
 <div class="win95">
@@ -34,7 +35,7 @@
 
       <div class="panel chat">
         <div class="panel-title">LOBBY CHAT</div>
-        <div class="chatlog" @ref="chatlog">
+        <div class="chatlog" id="chatlog" @ref="chatlog">
           @foreach (var m in messages)
           {
             if (m.From == 0)
@@ -54,19 +55,36 @@
           }
         </div>
       </div>
+
     </div>
 
-    <div class="panel online">
-      <div class="panel-title">WEBMEN ONLINE (@users.Count)</div>
-      <ul class="userlist">
-        @foreach (var n in users.OrderBy(x => x))
-        {
-          <li>
-            <Avatar Number="n" Cell="3" />
-            <span>WebMan#@n @(n == me ? "(you)" : "")</span>
-          </li>
-        }
-      </ul>
+    <div class="side">
+      <div class="panel online">
+        <div class="panel-title">WEBMEN ONLINE (@users.Count)</div>
+        <ul class="userlist">
+          @foreach (var n in users.OrderBy(x => x))
+          {
+            <li>
+              <Avatar Number="n" Cell="3" />
+              <span>WebMan#@n @(n == me ? "(you)" : "")</span>
+            </li>
+          }
+        </ul>
+      </div>
+
+      <div class="panel draw">
+        <div class="panel-title">SHARED CANVAS 32x32</div>
+        <canvas id="board" width="32" height="32" class="board @(cooling ? "cooldown" : "")"
+                @onpointerdown="PaintStart" @onpointermove="PaintMove" @onpointerup="PaintEnd" @onpointerleave="PaintEnd"></canvas>
+        <div class="palette">
+          @for (var i = 1; i < palette.Count; i++)
+          {
+            var idx = i;
+            <button class="swatch @(selected == idx ? "sel" : "")" style="background:@palette[idx]"
+                    title="color @idx" @onclick="() => selected = idx"></button>
+          }
+        </div>
+      </div>
     </div>
   </div>
 
@@ -95,11 +113,21 @@
             messages = w.GetProperty("recent").EnumerateArray()
                 .Select(m => new ChatMsgDto(m.GetProperty("from").GetInt32(), m.GetProperty("emote").GetString()!, m.GetProperty("ts").GetInt64()))
                 .ToList();
+            palette = w.GetProperty("palette").EnumerateArray().Select(e => e.GetString()!).ToList();
+            _ = JS.InvokeVoidAsync("webmanDrawAll", w.GetProperty("canvas").GetString()!, palette);
+            scrollPending = true;
             Refresh();
         });
-        Hub.On<int>("Joined", n => { users.Add(n); messages.Add(new ChatMsgDto(0, $"WebMan#{n} entered the lobby", 0)); Refresh(); });
-        Hub.On<int>("Left", n => { users.Remove(n); messages.Add(new ChatMsgDto(0, $"WebMan#{n} left the lobby", 0)); Refresh(); });
-        Hub.On<ChatMsgDto>("Message", m => { messages.Add(m); if (messages.Count > 200) messages.RemoveAt(0); Refresh(); });
+        Hub.On<JsonElement>("Pixel", p =>
+        {
+            var x = p.GetProperty("x").GetInt32();
+            var y = p.GetProperty("y").GetInt32();
+            var c = p.GetProperty("c").GetInt32();
+            if (c < palette.Count) _ = JS.InvokeVoidAsync("webmanDraw", x, y, palette[c]);
+        });
+        Hub.On<int>("Joined", n => { users.Add(n); messages.Add(new ChatMsgDto(0, $"WebMan#{n} entered the lobby", 0)); scrollPending = true; Refresh(); });
+        Hub.On<int>("Left", n => { users.Remove(n); messages.Add(new ChatMsgDto(0, $"WebMan#{n} left the lobby", 0)); scrollPending = true; Refresh(); });
+        Hub.On<ChatMsgDto>("Message", m => { messages.Add(m); if (messages.Count > 200) messages.RemoveAt(0); scrollPending = true; Refresh(); });
 
         try
         {
@@ -124,11 +152,54 @@
 
     private Task Send(string e) => Hub.SendAsync("SendEmote", e);
 
+    private List<string> palette = new();
+    private int selected = 1;
+    private bool painting;
+
+    private void PaintStart(PointerEventArgs e) { painting = true; _ = PaintAt(e); }
+    private void PaintMove(PointerEventArgs e) { if (painting) _ = PaintAt(e); }
+    private void PaintEnd(PointerEventArgs e) => painting = false;
+
+    private long lastPaintSent;
+    private bool cooling;
+
+    private async Task PaintAt(PointerEventArgs e)
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (now - lastPaintSent < 1000) return; // match the hub's 1 px / 1 s limit
+        var cell = await JS.InvokeAsync<int[]?>("webmanPaintAt", e.ClientX, e.ClientY, selected);
+        if (cell is not null)
+        {
+            lastPaintSent = now;
+            cooling = true;
+            _ = ClearCooling(now);
+            await Hub.SendAsync("Paint", cell[0], cell[1], selected);
+            Refresh();
+        }
+    }
+
+    private async Task ClearCooling(long sentAt)
+    {
+        await Task.Delay(1000);
+        if (lastPaintSent == sentAt) { cooling = false; Refresh(); }
+    }
+
+    private bool scrollPending;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (scrollPending)
+        {
+            scrollPending = false;
+            await JS.InvokeVoidAsync("webmanScrollBottom", "chatlog");
+        }
+    }
+
     private void Refresh() => InvokeAsync(StateHasChanged);
 
     public async ValueTask DisposeAsync()
     {
-        Hub.Remove("Welcome"); Hub.Remove("Joined"); Hub.Remove("Left"); Hub.Remove("Message");
+        Hub.Remove("Welcome"); Hub.Remove("Joined"); Hub.Remove("Left"); Hub.Remove("Message"); Hub.Remove("Pixel");
         await Hub.DisposeAsync();
     }
 }

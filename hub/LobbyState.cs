@@ -33,6 +33,30 @@ public class LobbyState
 
     public ConcurrentDictionary<string, User> Users => _users;
 
+    // shared 32x32 canvas, in-memory only (ephemeral by design); cell = palette index, 0 = empty
+    private readonly byte[] _canvas = new byte[CanvasColors.Size * CanvasColors.Size];
+
+    public bool TryPaint(int x, int y, int color)
+    {
+        if (x < 0 || x >= CanvasColors.Size || y < 0 || y >= CanvasColors.Size) return false;
+        if (color <= 0 || color >= CanvasColors.Hex.Length) return false;
+        lock (_lock)
+        {
+            _canvas[y * CanvasColors.Size + x] = (byte)color;
+            return true;
+        }
+    }
+
+    public string GetCanvas()
+    {
+        lock (_lock)
+        {
+            var chars = new char[_canvas.Length];
+            for (var i = 0; i < _canvas.Length; i++) chars[i] = (char)('0' + _canvas[i]);
+            return new string(chars);
+        }
+    }
+
     public void Visit() { lock (_lock) { _visits++; Save(); } }
 
     public bool IsBanned(string ipHash)
